@@ -20,6 +20,7 @@
   const REFUS = { ecran: 'l’écran', pave: 'la souris', clavier: 'le clavier', son: 'le son' };
   const etat = { ecran: false, souris: false, clavier: false, son: false, nb: 0, ec: 0, prot: 0, l: 16, h: 9, b: [] };
   const cur = { x: .5, y: .5, v: 1 };
+  const couche = matchMedia('(min-aspect-ratio:3/2) and (max-height:600px)');
   let page = 'ecran', zoom = 1, remplir = false, plein = false, lien = null, canal = null, code = null, fini = true, verrou = null, essai = 0;
 
   const affiche = (nom, bouton) => {
@@ -161,7 +162,7 @@
   $('video').addEventListener('timeupdate', () => { if (regardeAvant) $('attente').hidden = true; });
   $('video').addEventListener('resize', () => placer());
 
-  const aller = p => { relacher(); vider(); zoom = 1; page = p; if (p !== 'ecran') quitterPlein(); dessiner(); };
+  const aller = p => { relacher(); vider(); zoom = 1; page = p; fermerSaisie(); dessiner(); };
   const dessiner = () => {
     const droit = ONGLETS[page], permis = !droit || etat[droit];
     for (const b of $('onglets').children) {
@@ -171,7 +172,7 @@
       if (p === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
     for (const p of [...Object.keys(ONGLETS), 'non']) $('p-' + p).classList.toggle('on', p === (permis ? page : 'non'));
-    if (!permis) { $('non').textContent = `Le PC n’autorise pas ${REFUS[page]}.`; quitterPlein(); }
+    if (!permis) { $('non').textContent = `Le PC n’autorise pas ${REFUS[page]}.`; }
     const liste = $('ecrans');
     liste.hidden = etat.nb < 2;
     liste.replaceChildren(...Array.from({ length: etat.nb }, (_, n) => {
@@ -194,8 +195,14 @@
     if (document.activeElement !== $('volume') || !glisseSon) $('volume').value = etat.vol;
     $('niveau').textContent = etat.muet ? 'coupé' : etat.vol + ' %';
     $('muet').textContent = etat.muet ? 'Remettre le son' : 'Couper le son';
+    $('app').dataset.page = permis ? page : '';
+    document.body.classList.toggle('remplir', remplir && page === 'ecran' && permis);
+    marque('o-rem', remplir);
+    marque('plein', plein);
+    $('o-ecr').hidden = etat.nb < 2;
+    $('o-num').textContent = `Écran ${etat.ec + 1}`;
     $('o-clav').hidden = !etat.clavier;
-    if (!etat.clavier) $('ecrit2').hidden = true;
+    if (!etat.clavier) fermerSaisie();
     $('protege').hidden = etat.prot !== 1;
     const ici = page === 'pave' ? $('petit') : $('p-ecran');
     if ($('scene').parentElement !== ici) { if (page === 'pave') ici.append($('scene')); else if (page === 'ecran') ici.insertBefore($('scene'), $('aide')); $('video').play().catch(() => { }); }
@@ -209,14 +216,14 @@
     image = 0;
     const s = $('scene'), v = $('video');
     const l = v.videoWidth || etat.l, h = v.videoHeight || etat.h;
-    if (plein) s.style.height = '';
+    if (couche.matches && page === 'ecran') s.style.height = '';
     else {
-      const reste = page === 'pave' ? 1e9 : Math.max(120, $('p-ecran').clientHeight - 190);
+      const reste = page === 'pave' ? 1e9 : Math.max(120, $('p-ecran').clientHeight - 130);
       s.style.height = Math.min(s.parentElement.clientWidth * h / l, reste) + 'px';
     }
     const W = s.clientWidth, H = s.clientHeight;
     if (!W || !H) return;
-    const base = plein && remplir ? Math.max(W / l, H / h) : Math.min(W / l, H / h);
+    const base = couche.matches && remplir && page === 'ecran' ? Math.max(W / l, H / h) : Math.min(W / l, H / h);
     const w = l * base * zoom, k = h * base * zoom;
     const X = w <= W ? (W - w) / 2 : -(w - W) * cur.x, Y = k <= H ? (H - k) / 2 : -(k - H) * cur.y;
     const b = $('bureau');
@@ -362,41 +369,36 @@
 
   const entrerPlein = async () => {
     plein = true;
-    zoom = 1;
-    document.body.classList.add('plein');
-    placer();
-    const r = document.documentElement;
+    dessiner();
     try {
-      await r.requestFullscreen({ navigationUI: 'hide' });
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       await screen.orientation.lock('landscape');
     } catch {
-      if (innerHeight > innerWidth) bulle('Tourne le téléphone');
+      if (!document.fullscreenElement) { plein = false; dessiner(); }
+      if (!couche.matches) bulle('Tourne le téléphone');
+      else if (!plein) bulle('Ce navigateur ne permet pas le plein écran');
     }
-    placer();
   };
   const quitterPlein = () => {
     if (!plein) return;
     plein = false;
-    zoom = 1;
-    document.body.classList.remove('plein');
-    $('ecrit2').hidden = true;
-    $('o-clav').classList.remove('on');
-    $('o-clav').setAttribute('aria-pressed', 'false');
     try { screen.orientation.unlock(); } catch { }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
-    placer();
+    dessiner();
   };
-  $('plein').onclick = entrerPlein;
-  $('o-fin').onclick = quitterPlein;
+  $('plein').onclick = () => { if (plein) quitterPlein(); else entrerPlein(); };
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) quitterPlein(); placer(); });
-  $('o-rem').onclick = () => { remplir = !remplir; $('o-rem').classList.toggle('on', remplir); $('o-rem').setAttribute('aria-pressed', remplir); placer(); };
+  couche.addEventListener('change', () => { zoom = 1; if (!couche.matches) fermerSaisie(); dessiner(); });
+  const marque = (id, v) => { $(id).classList.toggle('on', v); $(id).setAttribute('aria-pressed', v); };
+  const fermerSaisie = () => { $('ecrit2').hidden = true; marque('o-clav', false); };
+  $('o-ecr').onclick = () => envoie({ t: 'e', e: (etat.ec + 1) % etat.nb });
+  $('o-rem').onclick = () => { remplir = !remplir; zoom = 1; dessiner(); };
   $('o-clav').onclick = () => {
-    const c = $('ecrit2');
-    c.hidden = !c.hidden;
-    $('o-clav').classList.toggle('on', !c.hidden);
-    $('o-clav').setAttribute('aria-pressed', !c.hidden);
+    const ouvre = $('ecrit2').hidden;
+    $('ecrit2').hidden = !ouvre;
+    marque('o-clav', ouvre);
     vider();
-    if (!c.hidden) c.focus();
+    if (ouvre) $('ecrit2').focus();
   };
 
   $('couper').onclick = () => { envoie({ t: 'f' }); fermer('coupe'); };
