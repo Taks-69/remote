@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob: mediastream:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="description" content="Contrôle ton PC avec ce téléphone, sur le même Wi-Fi.">
+<title>Remote</title>
+<link rel="icon" href="icone.svg">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="def" aria-hidden="true">
+<symbol id="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0a0a0a"/><rect x=".75" y=".75" width="62.500" height="62.500" rx="13.250" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.500"/><path d="M32 32L16 18M32 32l17-11M32 32l-3 19" stroke="#777" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="32" r="10" fill="#fff"/><g fill="#777"><circle cx="16" cy="18" r="5.500"/><circle cx="49" cy="21" r="5.500"/><circle cx="29" cy="51" r="5.500"/></g></symbol>
+<symbol id="pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="manette" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="8.500" r="2"/><path d="M10 14h.01M14 14h.01M10 17.500h.01M14 17.500h.01"/></symbol>
+<symbol id="clav" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10.500 10h.01M14 10h.01M17 10h.01M8 14h8"/></symbol>
+<symbol id="son" viewBox="0 0 24 24"><circle cx="7.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/><path d="M10 17V6l9-2v11"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l7.500 3v5.500c0 4.500-3 7.800-7.500 9.500-4.500-1.700-7.500-5-7.500-9.500V6z"/></symbol>
+<symbol id="tourne" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.200-5.100M19 4v4h-4"/></symbol>
+<symbol id="max" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+<symbol id="prec" viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></symbol>
+<symbol id="suiv" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></symbol>
+<symbol id="lecture" viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM16 6v12M20.500 6v12"/></symbol>
+</svg>
+<main id="message" class="message"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><h1><i id="point" class="dot" hidden></i><span id="titre">Remote</span></h1><p id="texte"></p><p id="note" class="muted"></p><button id="encore" class="btn pri" hidden>Réessayer</button><noscript>Active JavaScript pour utiliser Remote.</noscript></main>
+<main id="app" hidden>
+<header><span class="st"><i class="dot ok"></i>Connecté</span><button id="couper" class="btn bad">Couper</button></header>
+<section id="p-ecran" class="page ecran">
+<div id="ecrans" class="seg" role="group" aria-label="Écran du PC"></div>
+<div id="scene" class="scene"><div id="bureau" class="bureau"><video id="video" autoplay playsinline muted disablepictureinpicture></video><svg id="curseur" class="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 11-7 1-4 6z" fill="#000" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg></div>
+<div id="protege" class="prot" hidden><svg class="i" aria-hidden="true"><use href="#shield"/></svg><b>Fenêtre protégée par Windows</b><span>Réponds directement sur le PC.</span></div><div id="attente" class="prot">L’image arrive…</div></div>
+<p id="aide" class="muted ct"></p>
+<button id="plein" class="btn milieu"><svg class="i" aria-hidden="true"><use href="#tourne"/></svg>Plein écran</button>
+<input id="ecrit2" class="in" aria-label="Écrire sur le PC" placeholder="Écris, ça s’écrit sur le PC" autocapitalize="off" autocomplete="off" spellcheck="false" hidden>
+<div class="outils"><button id="o-clav" aria-label="Clavier" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#clav"/></svg></button><button id="o-rem" aria-label="Remplir l’écran" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#max"/></svg></button><button id="o-fin" aria-label="Quitter le plein écran"><svg class="i" aria-hidden="true"><use href="#x"/></svg></button></div>
+</section>
+<section id="p-pave" class="page"><div id="petit" class="petit"></div><div id="pave" class="pave"><span>Glisse pour bouger, touche pour cliquer<br>Deux doigts pour défiler ou faire un clic droit</span></div><div class="clics"><button id="gauche">Clic gauche</button><button id="droit">Clic droit</button></div></section>
+<section id="p-clavier" class="page"><label for="ecrit">Écris ici, ça s’écrit sur le PC</label><textarea id="ecrit" class="in" rows="4" placeholder="Ton texte" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea><div id="touches" class="touches"></div><p class="muted">Ctrl, Alt, Maj et Win restent appuyés jusqu’à la touche suivante.</p></section>
+<section id="p-son" class="page centre"><div class="musique"><button data-q="Precedent" aria-label="Précédent"><svg class="i" aria-hidden="true"><use href="#prec"/></svg></button><button data-q="Lecture" class="gros" aria-label="Lecture ou pause"><svg class="i" aria-hidden="true"><use href="#lecture"/></svg></button><button data-q="Suivant" aria-label="Suivant"><svg class="i" aria-hidden="true"><use href="#suiv"/></svg></button></div><label for="volume" class="ligne">Volume du PC <span id="niveau" class="mono"></span></label><input id="volume" type="range" min="0" max="100"><button id="muet" class="btn"></button></section>
+<section id="p-btn" class="page"><div id="boutons" class="boutons"></div><p id="sansbtn" class="muted ct">Ajoute des boutons depuis le PC.</p></section>
+<section id="p-non" class="page centre"><p id="non" class="ct"></p></section>
+<nav id="onglets" aria-label="Remote"><button data-p="ecran"><svg class="i" aria-hidden="true"><use href="#pc"/></svg><span>Écran</span></button><button data-p="pave"><svg class="i" aria-hidden="true"><use href="#manette"/></svg><span>Pavé</span></button><button data-p="clavier"><svg class="i" aria-hidden="true"><use href="#clav"/></svg><span>Clavier</span></button><button data-p="son"><svg class="i" aria-hidden="true"><use href="#son"/></svg><span>Son</span></button><button data-p="btn"><svg class="i" aria-hidden="true"><use href="#grid"/></svg><span>Boutons</span></button></nav>
+</main>
+<div id="bulle" class="bulle" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
