@@ -1,4 +1,4 @@
-const NOM = 'remote-1';
+const NOM = 'remote-2';
 const FICHIERS = ['./', 'style.css', 'app.js', 'icone.svg', 'icone.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NOM).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith('remote-') && n !== NOM).map(n => caches.delete(n)))).then(() => self.clients.claim())));
