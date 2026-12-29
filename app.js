@@ -136,10 +136,12 @@
   const recu = m => {
     if (m.t === 'attente') affiche('attente');
     else if (m.t === 'fin') fermer({ refus: 'refus', expire: 'expire', inactif: 'inactif', reseau: 'reseau' }[m.r] || 'coupe');
-    else if (m.t === 'cur') { cur.x = m.x; cur.y = m.y; cur.v = m.v; if (!image) image = requestAnimationFrame(placer); }
+    else if (m.t === 'va') figer(m);
+    else if (m.t === 'vu') { if (fige) { fige.h = m.h; fige.voir(); } }
+    else if (m.t === 'cur') { cur.x = m.x; cur.y = m.y; cur.v = m.v; if (!image && !fige) image = requestAnimationFrame(placer); }
     else if (m.t === 'etat') {
       const debut = $('app').hidden;
-      if (m.ec !== etat.ec) zoom = 1;
+      if (m.ec !== etat.ec && !fige) zoom = 1;
       if (m.prot === 2 && etat.prot !== 2) bulle('Fenêtre en administrateur : réponds sur le PC');
       Object.assign(etat, m);
       $('message').hidden = true;
@@ -212,8 +214,49 @@
   };
 
   let image = 0;
+  let fige = null;
+  const degeler = anime => {
+    const f = fige;
+    if (!f) return;
+    fige = null;
+    clearTimeout(f.fin);
+    placer();
+    const a = $('ancien'), s = $('scene'), duree = anime && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 240 : 0;
+    a.querySelector('.cur')?.remove();
+    if (!duree) { a.hidden = true; return; }
+    const x = f.x * s.clientWidth, y = f.y * s.clientHeight, o = { duration: duree, easing: 'cubic-bezier(.25,.8,.3,1)' };
+    $('bureau').animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], o);
+    a.animate([{ translate: '0 0' }, { translate: `${-x}px ${-y}px` }], o).onfinish = () => { a.hidden = true; };
+  };
+  const figer = m => {
+    degeler(false);
+    const v = $('video'), s = $('scene'), a = $('ancien'), W = s.clientWidth, H = s.clientHeight;
+    for (const x of [a, $('bureau')]) for (const n of x.getAnimations()) n.cancel();
+    a.hidden = true;
+    if (!W || !H || !v.videoWidth || !$('attente').hidden) return;
+    const c = a.querySelector('canvas'), r = Math.min(2, devicePixelRatio), p = s.getBoundingClientRect(), q = v.getBoundingClientRect(), k = $('curseur').getBoundingClientRect();
+    c.width = W * r;
+    c.height = H * r;
+    c.getContext('2d').drawImage(v, (q.left - p.left) * r, (q.top - p.top) * r, q.width * r, q.height * r);
+    const n = $('curseur').cloneNode(true);
+    n.removeAttribute('id');
+    n.style.transform = `translate(${k.left - p.left}px,${k.top - p.top}px) scale(${page === 'pave' ? .7 : 1})`;
+    a.append(n);
+    a.hidden = false;
+    const f = fige = { x: m.x, y: m.y, h: null, vue: null, voir: () => { if (fige === f && f.h !== null && f.vue !== null && (f.vue - f.h | 0) >= 0) degeler(true); } };
+    f.fin = setTimeout(() => { if (fige === f) degeler(true); }, 700);
+    if (!v.requestVideoFrameCallback) return;
+    const image = (_, d) => {
+      if (fige !== f) return;
+      f.vue = d.rtpTimestamp ?? f.h;
+      f.voir();
+      v.requestVideoFrameCallback(image);
+    };
+    v.requestVideoFrameCallback(image);
+  };
   const placer = () => {
     image = 0;
+    if (fige) return;
     const s = $('scene'), v = $('video');
     const l = v.videoWidth || etat.l, h = v.videoHeight || etat.h;
     if (couche.matches && page === 'ecran') s.style.height = '';
@@ -237,7 +280,7 @@
   addEventListener('resize', placer);
 
   const doigts = new Map();
-  let geste = null, dernier = 0, tient = false, mx = 0, my = 0, wx = 0, wy = 0, trame = 0;
+  let geste = null, dernier = 0, tient = false, bouton = null, mx = 0, my = 0, wx = 0, wy = 0, trame = 0;
   const pousse = () => {
     trame = 0;
     if (mx || my) { envoie({ t: 'm', x: +mx.toFixed(2), y: +my.toFixed(2) }); mx = my = 0; }
@@ -245,7 +288,8 @@
     if (x || y) { envoie({ t: 'w', x, y }); wx -= x; wy -= y; }
   };
   const bientot = () => { if (!trame) trame = requestAnimationFrame(pousse); };
-  const relacher = () => { doigts.clear(); geste = null; if (tient) { tient = false; envoie({ t: 'c', b: 0, d: 2 }); } };
+  const attraper = () => { tient = true; envoie({ t: 'c', b: 0, d: 3 }); navigator.vibrate?.(12); };
+  const relacher = () => { doigts.clear(); geste = null; if (bouton !== null) { envoie({ t: 'c', b: bouton, d: 2 }); bouton = null; } if (tient) { tient = false; envoie({ t: 'c', b: 0, d: 2 }); } };
   const vitesse = () => {
     const w = page === 'pave' ? 260 : Math.max(200, $('bureau').clientWidth);
     return Math.min(8, etat.l / w) * (page === 'pave' ? .55 : 1) / zoom;
@@ -258,7 +302,7 @@
       doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (doigts.size === 1) {
         geste = { n: 1, d: 0, t: performance.now(), double: performance.now() - dernier < 300 };
-        if (geste.double) geste.minut = setTimeout(() => { if (geste && geste.n === 1 && !tient) { tient = true; envoie({ t: 'c', b: 0, d: 1 }); } }, 180);
+        if (geste.double) geste.minut = setTimeout(() => { if (geste && geste.n === 1 && !tient) attraper(); }, 180);
       } else if (geste) {
         clearTimeout(geste.minut);
         if (tient) { tient = false; envoie({ t: 'c', b: 0, d: 2 }); }
@@ -275,7 +319,7 @@
       if (geste.n === 1) {
         geste.d += Math.hypot(dx, dy);
         if (geste.d < 6) return;
-        if (geste.double && !tient) { clearTimeout(geste.minut); tient = true; envoie({ t: 'c', b: 0, d: 1 }); }
+        if (geste.double && !tient) { clearTimeout(geste.minut); attraper(); }
         const k = vitesse();
         mx += dx * k;
         my += dy * k;
@@ -305,8 +349,26 @@
   };
   surface($('scene'));
   surface($('pave'));
-  $('gauche').onclick = () => envoie({ t: 'c', b: 0, d: 0 });
-  $('droit').onclick = () => envoie({ t: 'c', b: 1, d: 0 });
+  for (const [id, b] of [['gauche', 0], ['droit', 1]]) {
+    const z = $(id);
+    z.addEventListener('pointerdown', e => {
+      if (e.button || bouton !== null || tient) return;
+      z.setPointerCapture(e.pointerId);
+      bouton = b;
+      envoie({ t: 'c', b, d: 1 });
+    });
+    const fin = () => { if (bouton !== b) return; pousse(); bouton = null; envoie({ t: 'c', b, d: 2 }); };
+    z.addEventListener('pointerup', fin);
+    z.addEventListener('pointercancel', fin);
+    z.addEventListener('contextmenu', e => e.preventDefault());
+    z.onclick = e => { if (!e.detail) envoie({ t: 'c', b, d: 0 }); };
+  }
+
+  let droite = true;
+  try { droite = localStorage.getItem('pave') !== 'gauche'; } catch { }
+  const cotes = () => { $('p-pave').classList.toggle('droite', droite); $('o-cote').setAttribute('aria-label', `Mettre le pavé à ${droite ? 'gauche' : 'droite'}`); };
+  $('o-cote').onclick = () => { droite = !droite; try { localStorage.setItem('pave', droite ? 'droite' : 'gauche'); } catch { } cotes(); };
+  cotes();
 
   const mods = new Set();
   const champs = [$('ecrit'), $('ecrit2')];
